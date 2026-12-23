@@ -104,6 +104,9 @@ function leadChart(log, cursor, decisive) {
   const half = x(last / 2);
   const at = cursor + 1;
   const flagLeft = decisive !== null && x(decisive + 1) > width / 2;
+  const sideRight = decisive !== null && !flagLeft && x(decisive + 1) < 260;
+  const sideX = sideRight ? width - right - 10 : left + 10;
+  const sideAnchor = sideRight ? 'end' : 'start';
   // The label goes to the half of the chart the line has mostly stayed out of.
   const around = decisive === null ? 0 : curve.slice(Math.max(0, decisive - 14), decisive + 1).reduce((t, v) => t + v, 0);
   const flag = decisive === null ? '' : `<g class="flag"><line x1="${x(decisive + 1)}" x2="${x(decisive + 1)}" y1="${top}" y2="${height - bottom}"/>
@@ -117,8 +120,8 @@ function leadChart(log, cursor, decisive) {
     <line class="half" x1="${half}" x2="${half}" y1="${top}" y2="${height - bottom}"/>
     <text class="leg" x="${(left + half) / 2}" y="${height - 5}" text-anchor="middle">Leg 1</text>
     <text class="leg" x="${(half + width - right) / 2}" y="${height - 5}" text-anchor="middle">Leg 2, seats swapped</text>
-    <text class="side" x="${left + 10}" y="${top + 22}">▲ ${names[0]} ahead</text>
-    <text class="side" x="${left + 10}" y="${height - bottom - 10}">▼ ${names[1]} ahead</text>
+    <text class="side" x="${sideX}" y="${top + 22}" text-anchor="${sideAnchor}">▲ ${names[0]} ahead</text>
+    <text class="side" x="${sideX}" y="${height - bottom - 10}" text-anchor="${sideAnchor}">▼ ${names[1]} ahead</text>
     ${flag}
     <path class="line" d="${line}"/>
     <line class="cursor" x1="${x(at)}" x2="${x(at)}" y1="${top}" y2="${height - bottom}"/>

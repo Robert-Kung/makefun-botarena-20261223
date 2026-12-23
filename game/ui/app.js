@@ -264,11 +264,16 @@ document.addEventListener('keydown', (event) => {
     return $(`tab-${next}`).focus();
   }
   if (!['arena', 'replay'].includes(state.view) || target.matches('input, select, textarea')) return;
-  const act = { ArrowLeft: 'prev', ArrowRight: 'next' }[key];
+  if (key === ' ' && target.matches('button, a, summary')) return;
+  const act = { ArrowLeft: 'prev', ArrowRight: 'next', ' ': 'play' }[key];
   if (!act) return;
   event.preventDefault();
   ACTIONS[act]();
   renderStage();
+});
+
+document.addEventListener('input', ({ target }) => {
+  if (target.id === 'log-text') state.draft = target.value;
 });
 
 $('file').addEventListener('change', async ({ target }) => {

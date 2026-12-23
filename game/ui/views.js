@@ -105,7 +105,7 @@ function transport({ playing, speed, cursor, log }) {
     <button id="play" class="primary" data-act="play">${playing ? 'Pause' : 'Play'}</button>
     <button id="next" data-act="next" aria-label="Next order">Next ▶</button>
     <button id="speed" data-act="speed" aria-label="Playback speed">${speed}×</button>
-    <button id="decide" data-act="decide">Deciding order</button>
+    <button id="decide" data-act="decide">${decisiveStep(log) === null ? 'Final order' : 'Deciding order'}</button>
     <span class="seat-note">${seatNote(log)}</span>
     <span class="legs-switch">${legButton(0)}${legButton(1)}</span>
   </div>`;
@@ -140,12 +140,12 @@ export function replayStage(state) {
   const faults = audit.checks.filter((c) => !c.ok);
   return `${faults.length ? `<p class="fault" role="alert"><b>This log does not check out.</b> ${faults.map((f) => `${f.label}: failed, ${esc(f.detail)}`).join('. ')}.</p>` : ''}
   <div class="review">
-    <section class="panel"><header class="chart-head"><h2>${badge(log.bots[0])}${esc(names[0])} <b>${log.totals[0]} : ${log.totals[1]}</b> ${esc(names[1])}${badge(log.bots[1])}</h2><span id="chart-tip">Lead after each order</span></header>
+    <section class="panel"><header class="chart-head"><h2>${badge(log.bots[0])}${esc(names[0])} <b>${log.totals[0]} : ${log.totals[1]}</b> ${esc(names[1])}${badge(log.bots[1])}</h2><span id="chart-tip">Final score · lead after each order</span></header>
       ${renderLeadChart(log, cursor, decisiveStep(log))}</section>
-    <section class="panel ruling" id="ruling"><h2>${outcome}</h2>
+    <section class="panel ruling" id="ruling"><h1>${outcome}</h1>
       <h3>Leg ${at.leg + 1}, order ${at.index + 1}</h3>
       <p class="mini-terms">Size ${at.order.size} · cost ${orderCost(at.order)} · ceiling ${at.order.ceiling}</p>
-      <table><thead><tr><th>Bot</th><th>Bid</th><th>Units left</th><th>Total</th></tr></thead><tbody>${row(0)}${row(1)}</tbody></table>
+      <table><thead><tr><th>Bot</th><th>Bid</th><th>Units left</th><th>So far</th></tr></thead><tbody>${row(0)}${row(1)}</tbody></table>
       <p class="verdict">${esc(explainOrderOutcome(at.order, at.step, at.seating.map((c) => names[c])))}</p>
     </section>
   </div>
@@ -183,7 +183,7 @@ export function leaderboardView({ league, leagueSetup }) {
   const line = (row, rank) => `<tr><td class="rank">${rank + 1}</td><th scope="row">${badge(row.bot)}${esc(botLabel(row.bot))}</th>
     <td class="points">${row.points}</td><td>${row.w}</td><td>${row.d}</td><td>${row.l}</td><td>${row.average.toFixed(1)}</td>${rows.map((col) => cell(row, col)).join('')}</tr>`;
   return `<div class="title-row"><h1>Leaderboard</h1>${seedForm('league', leagueSetup)}</div>
-    <section class="panel league"><table id="standings"><thead><tr><th></th><th>Bot</th><th>Pts</th><th>W</th><th>D</th><th>L</th><th>Avg</th>${rows.map((r) => `<th class="against"><span>vs</span>${badge(r.bot)}</th>`).join('')}</tr></thead>
+    <section class="panel league"><table id="standings"><thead><tr><th aria-label="Rank"></th><th>Bot</th><th>Pts</th><th>W</th><th>D</th><th>L</th><th>Avg</th>${rows.map((r) => `<th class="against" title="vs ${esc(botLabel(r.bot))}" aria-label="versus ${esc(botLabel(r.bot))}"><span>vs</span>${badge(r.bot)}</th>`).join('')}</tr></thead>
     <tbody>${rows.map(line).join('')}</tbody></table></section>
     <div class="facts"><p><b>Pts = 3 × W + D</b>A win is worth 3, a draw 1. Avg is profit per duel.</p>
       <p><b>${plural(seeds.length, 'seed')} each, both seats</b>Seeds ${seeds[0]} to ${seeds.at(-1)}. Every duel is played twice with seats swapped.</p>
@@ -215,12 +215,12 @@ export function compareView({ comparison: c, compareSetup, compareFocus, bots, s
   const flip = (f) => `<tr><td><button class="link" ${jump(f)}>${place(f)}</button></td><td>${actionText(f.before)}</td><td>${actionText(f.after)}</td><td class="delta">${signed(f.delta)}</td></tr>`;
   const first = (compareFocus ? c.duels.find(inFocus) : c).firstDivergence;
   const shown = showAllFlips ? flips : flips.slice(0, FEW_FLIPS);
-  return `<div class="headline"><p class="big ${c.totalDelta < 0 ? 'down' : 'up'}" id="total-delta">${signed(c.totalDelta)} <small>pts</small></p>
+  return `<div class="headline"><p class="big ${c.totalDelta < 0 ? 'down' : c.totalDelta > 0 ? 'up' : ''}" id="total-delta">${signed(c.totalDelta)} <small>pts</small></p>
       <div><h1>${title}</h1><p>Same ${plural(opponents.length, 'opponent')}, same ${plural(seeds.length, 'seed')}. Wins, draws, losses: ${c.records[0].join('-')} before, <b>${c.records[1].join('-')}</b> after.</p></div></div>
     ${seedForm('compare', compareSetup, `<label>Before<select name="before">${options(bots, c.before)}</select></label><label>After<select name="after">${options(bots, c.after)}</select></label>`)}
     <section class="ledger panel"><p><b id="flip-delta">${signed(c.flipDelta)}</b>${plural(c.flips.length, 'order')} changed winner</p><i>+</i><p><b id="reprice-delta">${signed(c.repricedDelta)}</b>${plural(c.repriced.length, 'order')} won both times at a new price</p><i>=</i><p><b>${signed(c.totalDelta)}</b>total, ${c.totals[0]} → ${c.totals[1]}</p></section>
     <div class="diff">
-      <section class="panel"><h2>Points gained per duel</h2><table class="heat"><thead><tr><th>Seed</th>${seeds.map((s) => `<th>${s}</th>`).join('')}<th>Sum</th></tr></thead><tbody>${opponents.map(line).join('')}</tbody></table>
+      <section class="panel"><h2>Points gained per duel</h2><p class="hint">Click a cell to filter orders</p><table class="heat"><thead><tr><th>Seed</th>${seeds.map((s) => `<th>${s}</th>`).join('')}<th>Sum</th></tr></thead><tbody>${opponents.map(line).join('')}</tbody></table>
         <p class="first"><b>First divergence</b>${first ? `<button class="link" ${jump(first)}>${place(first)}</button>${was} ${bidWord(first.before)}, ${now} ${bidWord(first.after)}.` : 'None. Both versions bid the same throughout.'}</p></section>
       <section class="panel"><h2>Orders that changed winner${compareFocus ? ' <button class="link" data-act="clear-focus">show all duels</button>' : ''}</h2>
         <table class="flips" id="flips"><thead><tr><th>Order</th><th>${was}</th><th>${now}</th><th>Pts</th></tr></thead><tbody>${shown.map(flip).join('') || '<tr><td colspan="4">None in this duel.</td></tr>'}</tbody></table>
