@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BotArena: sealed-bid delivery duels</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%2314213D'/%3E%3Cpath d='M7 11h8v10H7zM17 11h8v10h-8z' fill='%23F6F4EE'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <span class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 9h12v14H3zM17 9h12v14H17z"/></svg>BotArena</span>
+    <nav role="tablist" aria-label="Screens">
+      <button role="tab" id="tab-arena" data-view="arena" aria-controls="screen">Live Duel</button>
+      <button role="tab" id="tab-replay" data-view="replay" aria-controls="screen">Replay</button>
+      <button role="tab" id="tab-leaderboard" data-view="leaderboard" aria-controls="screen">Leaderboard</button>
+      <button role="tab" id="tab-compare" data-view="compare" aria-controls="screen">Compare</button>
+      <button role="tab" id="tab-developer" data-view="developer" aria-controls="screen">Developer</button>
+    </nav>
+  </header>
+  <main id="screen" class="screen" role="tabpanel">
+    <div id="controls"></div>
+    <div id="stage"></div>
+  </main>
+  <p id="notice" role="status" hidden></p>
+  <input id="file" type="file" accept=".json,application/json" hidden aria-label="Duel log to import">
+  <noscript>BotArena runs its duels in your browser and needs JavaScript.</noscript>
+  <script type="module" src="ui/app.js"></script>
+</body>
+</html>
