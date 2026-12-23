@@ -84,7 +84,7 @@ function timeline(log, cursor, decisive, revealed) {
   return `<div class="timeline">${cells.join('')}</div>`;
 }
 
-const CHART = { width: 800, height: 330, left: 50, right: 12, top: 14, bottom: 26 };
+const CHART = { width: 800, height: 294, left: 46, right: 12, top: 14, bottom: 26 };
 
 function leadChart(log, cursor, decisive) {
   const { width, height, left, right, top, bottom } = CHART;
@@ -100,7 +100,7 @@ function leadChart(log, cursor, decisive) {
   const area = `${line}V${y(0)}H${x(0)}Z`;
   const ticks = [];
   for (let v = -3 * tick; v <= 3 * tick; v += tick) if (Math.abs(v) <= reach) ticks.push(v);
-  const grid = ticks.map((v) => `<line class="${v ? 'grid' : 'zero'}" x1="${left}" x2="${width - right}" y1="${y(v)}" y2="${y(v)}"/><text class="tick" x="${left - 8}" y="${y(v) + 5}" text-anchor="end">${signed(v)}</text>`).join('');
+  const grid = ticks.map((v) => `<line class="${v ? 'grid' : 'zero'}" x1="${left}" x2="${width - right}" y1="${y(v)}" y2="${y(v)}"/><text class="tick" x="${left - 8}" y="${y(v) + 4}" text-anchor="end">${signed(v)}</text>`).join('');
   const half = x(last / 2);
   const at = cursor + 1;
   const flagLeft = decisive !== null && x(decisive + 1) > width / 2;
@@ -125,7 +125,7 @@ function leadChart(log, cursor, decisive) {
     ${flag}
     <path class="line" d="${line}"/>
     <line class="cursor" x1="${x(at)}" x2="${x(at)}" y1="${top}" y2="${height - bottom}"/>
-    <circle class="dot" cx="${x(at)}" cy="${y(curve[at])}" r="9"/>
+    <circle class="dot" cx="${x(at)}" cy="${y(curve[at])}" r="6"/>
     <line class="hover" id="chart-hover" x1="0" x2="0" y1="${top}" y2="${height - bottom}"/>
   </svg>`;
 }

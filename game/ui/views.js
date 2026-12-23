@@ -27,7 +27,7 @@ export function arenaStage(state) {
   const card = (c) => botCard(state, at, c, names[c]);
   return `<div class="floor">${card(0)}${waybill(state, at, names)}${card(1)}</div>
     <section class="deck panel">${transport(state)}${renderTimeline(log, cursor, decisiveStep(log), revealed)}
-      <p class="rule-line"><b>Lowest valid bid wins.</b> Valid: above cost (${RULES.unitCost} × size), up to the ceiling, enough capacity left. <b>Tie-break: ${RULES.tieBreak}.</b></p>
+      <p class="strip"><b>Lowest valid bid wins</b><span>Valid: above cost, up to ceiling, within capacity</span><b>Tie-break: ${RULES.tieBreak}</b><span>${seatNote(log)}</span></p>
     </section>`;
 }
 
@@ -46,11 +46,10 @@ function botCard(state, at, c, name) {
   const spent = won ? at.order.size : 0;
   const segments = Array.from({ length: RULES.capacity }, (_, i) => `<i class="${i < now.capacity ? 'full' : i < now.capacity + spent ? 'spent' : ''}"></i>`).join('');
   return `<section class="bot panel tone-${botTone(log.bots[c])}${won ? ' won' : ''}" id="card-${c}">
-    <header>${badge(log.bots[c])}<h2>${esc(name)}</h2></header>
-    <p class="seat">Seat ${'AB'[seat]}${seat === 0 ? '<b>wins ties</b>' : ''}</p>
-    <p class="total"><strong>${legScores[0] + (legScores[1] ?? 0)}</strong><span>total profit${won ? `<em>+${at.step.gain} this order</em>` : ''}</span></p>
+    <header>${badge(log.bots[c])}<h2>${esc(name)}</h2><p class="seat pill">Seat ${'AB'[seat]}${seat === 0 ? ' · wins ties' : ''}</p></header>
+    <p class="total"><span>Total profit</span><strong>${legScores[0] + (legScores[1] ?? 0)}</strong>${won ? `<em class="pill">+${at.step.gain} this order</em>` : ''}</p>
     <dl class="legs"><div><dt>Leg 1</dt><dd>${legScores[0]}</dd></div><div><dt>Leg 2</dt><dd>${legScores[1] ?? '–'}</dd></div></dl>
-    <p class="load"><span>Capacity left</span><b>${now.capacity}<small>/${RULES.capacity}</small></b></p>
+    <p class="load"><span>Capacity left</span><b>${now.capacity}<small> / ${RULES.capacity}</small></b></p>
     <div class="bar" role="img" aria-label="${now.capacity} of ${RULES.capacity} units left">${segments}</div>
   </section>`;
 }
@@ -61,26 +60,27 @@ function waybill(state, at, names) {
   const cost = orderCost(order);
   const crates = Array.from({ length: 5 }, (_, i) => `<i class="${i < order.size ? 'on' : ''}"></i>`).join('');
   return `<section class="waybill panel" id="waybill">
-    <header><h1>Order ${at.index + 1}<small>/${RULES.orders}</small></h1><span>Leg ${at.leg + 1} of 2</span></header>
+    <header><h1>Order ${at.index + 1}<small> / ${RULES.orders}</small></h1><span class="pill">Leg ${at.leg + 1} of 2</span></header>
     <dl class="terms">
       <div><dt>Size</dt><dd>${order.size}<span class="crates" aria-hidden="true">${crates}</span></dd></div>
       <div><dt>Cost ${RULES.unitCost} × ${order.size}</dt><dd>${cost}</dd></div>
       <div><dt>Ceiling</dt><dd>${order.ceiling}</dd></div>
       <div><dt>Valid bids</dt><dd>${isUnservable(order) ? 'none' : cost + 1 === order.ceiling ? order.ceiling : `${cost + 1}–${order.ceiling}`}</dd></div>
     </dl>
-    <div class="bids">${[0, 1].map((c) => bidSlip(log, step, seating.indexOf(c), c, revealed)).join('')}</div>
+    <div class="bids">${[0, 1].map((c) => bidSlip(log, step, seating.indexOf(c), c, revealed, names[c])).join('')}</div>
     <p class="verdict" id="verdict" aria-live="polite">${revealed ? esc(explainOrderOutcome(order, step, seating.map((c) => names[c]))) : 'Both bids are sealed. Neither bot sees the other.'}</p>
     <p class="turn">${revealed ? turnOfEvents(log, cursor, names) : ''}</p>
   </section>`;
 }
 
-function bidSlip(log, step, seat, c, revealed) {
+function bidSlip(log, step, seat, c, revealed, name) {
   const reason = step.reasons[seat];
   const tone = `tone-${botTone(log.bots[c])}`;
-  if (!revealed) return `<div class="slip sealed ${tone}">${badge(log.bots[c])}<strong>Sealed</strong></div>`;
+  const who = `<p>${badge(log.bots[c])}${esc(name)}</p>`;
+  if (!revealed) return `<div class="slip sealed ${tone}">${who}<strong>Sealed</strong><span class="pill">Bid hidden</span></div>`;
   const bid = step.actions[seat];
   const shown = bid === null ? 'Pass' : typeof bid === 'number' ? bid : '?';
-  return `<div class="slip ${tone} ${reason === 'WON' ? 'winner' : ''}">${badge(log.bots[c])}<strong>${shown}</strong><span>${reason === 'WON' ? '✓ ' : ''}${REASON_LABELS[reason]}</span></div>`;
+  return `<div class="slip ${tone} ${reason === 'WON' ? 'winner' : ''}">${who}<strong>${shown}</strong><span class="pill">${reason === 'WON' ? '✓ Winner' : REASON_LABELS[reason]}</span></div>`;
 }
 
 /** What the step did to the duel as a whole: the result at the end, a change of lead, or the lead as it stands. */
@@ -97,16 +97,16 @@ function turnOfEvents(log, cursor, names) {
   return Math.sign(was) !== Math.sign(now) && now !== 0 && was !== 0 ? `<b>Lead change.</b> ${esc(names[now > 0 ? 0 : 1])} was ${Math.abs(was)} behind, now leads by ${Math.abs(now)}.` : lead;
 }
 
-function transport({ playing, speed, cursor, log }) {
+function transport({ playing, speed, cursor, log }, note = '') {
   const { leg } = stepAt(log, cursor);
   const legButton = (l) => `<button id="leg-${l}" data-act="leg" data-leg="${l}" aria-pressed="${leg === l}">Leg ${l + 1}</button>`;
   return `<div class="transport">
-    <button id="prev" data-act="prev" aria-label="Previous order">◀ Back</button>
+    <button id="prev" data-act="prev" aria-label="Previous order">Back</button>
     <button id="play" class="primary" data-act="play">${playing ? 'Pause' : 'Play'}</button>
-    <button id="next" data-act="next" aria-label="Next order">Next ▶</button>
+    <button id="next" data-act="next" aria-label="Next order">Next</button>
     <button id="speed" data-act="speed" aria-label="Playback speed">${speed}×</button>
     <button id="decide" data-act="decide">${decisiveStep(log) === null ? 'Final order' : 'Deciding order'}</button>
-    <span class="seat-note">${seatNote(log)}</span>
+    <span class="seat-note">${note}</span>
     <span class="legs-switch">${legButton(0)}${legButton(1)}</span>
   </div>`;
 }
@@ -119,7 +119,7 @@ function seatNote(log) {
 // ---- replay ----
 
 export function replayControls({ log, audit }) {
-  const mark = audit.ok ? '<strong class="stamp ok" id="hash-state">Hash verified ✓</strong>' : '<strong class="stamp bad" id="hash-state">Log altered ✗</strong>';
+  const mark = audit.ok ? '<strong class="stamp ok" id="hash-state">✓ Hash verified</strong>' : '<strong class="stamp bad" id="hash-state">✗ Log altered</strong>';
   return `<form class="ident" data-submit="reopen">
       <label>Seed<input id="replay-seed" name="seed" value="${esc(log.seed)}" size="${Math.max(4, log.seed.length)}" ${SEED_FIELD}></label>
       <button id="reopen">Open seed</button>
@@ -149,7 +149,7 @@ export function replayStage(state) {
       <p class="verdict">${esc(explainOrderOutcome(at.order, at.step, at.seating.map((c) => names[c])))}</p>
     </section>
   </div>
-  <section class="deck panel">${transport(state)}${renderTimeline(log, cursor, decisiveStep(log))}</section>
+  <section class="deck panel">${transport(state, seatNote(log))}${renderTimeline(log, cursor, decisiveStep(log))}</section>
   <section class="dock"><b>Developer</b><code>decide({ size, ceiling, remainingCapacity })</code><button id="dock-export" data-act="export">Export JSON</button><button id="dock-import" data-act="pick-file">Import JSON</button></section>
   <details class="panel all-orders"><summary>All 60 orders as a table</summary>${orderTable(log, names)}</details>`;
 }
@@ -185,9 +185,7 @@ export function leaderboardView({ league, leagueSetup }) {
   return `<div class="title-row"><h1>Leaderboard</h1>${seedForm('league', leagueSetup)}</div>
     <section class="panel league"><table id="standings"><thead><tr><th aria-label="Rank"></th><th>Bot</th><th>Pts</th><th>W</th><th>D</th><th>L</th><th>Avg</th>${rows.map((r) => `<th class="against" title="vs ${esc(botLabel(r.bot))}" aria-label="versus ${esc(botLabel(r.bot))}"><span>vs</span>${badge(r.bot)}</th>`).join('')}</tr></thead>
     <tbody>${rows.map(line).join('')}</tbody></table></section>
-    <div class="facts"><p><b>Pts = 3 × W + D</b>A win is worth 3, a draw 1. Avg is profit per duel.</p>
-      <p><b>${plural(seeds.length, 'seed')} each, both seats</b>Seeds ${seeds[0]} to ${seeds.at(-1)}. Every duel is played twice with seats swapped.</p>
-      <p><b>Right side: W-D-L against each bot</b>Click a cell to replay seed ${seeds[0]}. A bot against itself always draws, and is not ranked.</p></div>`;
+    <p class="strip facts"><b>Pts = 3 × W + D</b><span>Avg: profit per duel</span><span>${plural(seeds.length, 'seed')} each, both seats</span><span>Cells: W-D-L, click to replay seed ${seeds[0]}</span><span>Self-play always draws, not ranked</span></p>`;
 }
 
 // ---- version comparison ----
@@ -215,10 +213,11 @@ export function compareView({ comparison: c, compareSetup, compareFocus, bots, s
   const flip = (f) => `<tr><td><button class="link" ${jump(f)}>${place(f)}</button></td><td>${actionText(f.before)}</td><td>${actionText(f.after)}</td><td class="delta">${signed(f.delta)}</td></tr>`;
   const first = (compareFocus ? c.duels.find(inFocus) : c).firstDivergence;
   const shown = showAllFlips ? flips : flips.slice(0, FEW_FLIPS);
-  return `<div class="headline"><p class="big ${c.totalDelta < 0 ? 'down' : c.totalDelta > 0 ? 'up' : ''}" id="total-delta">${signed(c.totalDelta)} <small>pts</small></p>
-      <div><h1>${title}</h1><p>Same ${plural(opponents.length, 'opponent')}, same ${plural(seeds.length, 'seed')}. Wins, draws, losses: ${c.records[0].join('-')} before, <b>${c.records[1].join('-')}</b> after.</p></div></div>
-    ${seedForm('compare', compareSetup, `<label>Before<select name="before">${options(bots, c.before)}</select></label><label>After<select name="after">${options(bots, c.after)}</select></label>`)}
-    <section class="ledger panel"><p><b id="flip-delta">${signed(c.flipDelta)}</b>${plural(c.flips.length, 'order')} changed winner</p><i>+</i><p><b id="reprice-delta">${signed(c.repricedDelta)}</b>${plural(c.repriced.length, 'order')} won both times at a new price</p><i>=</i><p><b>${signed(c.totalDelta)}</b>total, ${c.totals[0]} → ${c.totals[1]}</p></section>
+  return `<div class="title-row"><div><h1>${title}</h1><p class="hint">Same ${plural(opponents.length, 'opponent')}, same ${plural(seeds.length, 'seed')}. W-D-L ${c.records[0].join('-')} before, <b>${c.records[1].join('-')}</b> after.</p></div>
+      ${seedForm('compare', compareSetup, `<label>Before<select name="before">${options(bots, c.before)}</select></label><label>After<select name="after">${options(bots, c.after)}</select></label>`)}</div>
+    <section class="kpi panel"><p class="big ${c.totalDelta < 0 ? 'down' : c.totalDelta > 0 ? 'up' : ''}" id="total-delta">${signed(c.totalDelta)} <small>pts</small></p>
+      <div class="ledger"><i>=</i><p><b id="flip-delta">${signed(c.flipDelta)}</b>${plural(c.flips.length, 'order')} changed winner</p><i>+</i><p><b id="reprice-delta">${signed(c.repricedDelta)}</b>${plural(c.repriced.length, 'order')} won both times, repriced</p></div>
+      <p class="sums"><span>Total points</span><b>${c.totals[0]} → ${c.totals[1]}</b></p></section>
     <div class="diff">
       <section class="panel"><h2>Points gained per duel</h2><p class="hint">Click a cell to filter orders</p><table class="heat"><thead><tr><th>Seed</th>${seeds.map((s) => `<th>${s}</th>`).join('')}<th>Sum</th></tr></thead><tbody>${opponents.map(line).join('')}</tbody></table>
         <p class="first"><b>First divergence</b>${first ? `<button class="link" ${jump(first)}>${place(first)}</button>${was} ${bidWord(first.before)}, ${now} ${bidWord(first.after)}.` : 'None. Both versions bid the same throughout.'}</p></section>
