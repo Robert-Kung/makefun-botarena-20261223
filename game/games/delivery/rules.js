@@ -61,7 +61,7 @@ function narrate(order, { actions, reasons, winner, gain }, names) {
   const loser = 1 - winner;
   // Non-breaking spaces (\u00a0) keep the sum on one line.
   const profit = `earns ${actions[winner]}\u00a0−\u00a0${cost}\u00a0=\u00a0${gain}`;
-  if (reasons[loser] === 'TIE_SEAT') return `Both bid ${actions[winner]}. Seat A has priority, so ${names[winner]} wins and ${profit}.`;
+  if (reasons[loser] === 'TIE_SEAT') return `Equal bids go to Seat A, so ${names[winner]} wins and ${profit}.`;
   if (reasons[loser] === 'OUTBID') return `${names[winner]} bid ${actions[winner]}, under ${names[loser]}'s ${actions[loser]}, and ${profit}.`;
   return `${why(loser)}, so ${names[winner]} wins and ${profit}.`;
 }

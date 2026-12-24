@@ -1,5 +1,5 @@
 // Reference bots. Each answers decide({ size, ceiling, remainingCapacity }) with a whole bid, or null to pass.
-import { createBotInterface } from '../../core/replay-io.js';
+import { createBotInterface } from '../../core/bot-interface.js';
 
 /** Turns a pricing rule into a bot: `price(room, order)` picks the profit to ask for, out of `room` = ceiling - cost. */
 const pricingBot = (about, price) => createBotInterface({

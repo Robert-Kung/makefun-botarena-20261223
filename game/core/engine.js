@@ -1,7 +1,14 @@
 // Generic two-seat, two-leg duel engine. Knows no game: every rule comes from the `game` argument.
-export function runDualLegDuel(game, botX, botY, seed) { return playDuel(game, [botX, botY], String(seed)); }
-export function verifyDuelLog(game, log, bots = []) { return auditLog(game, log, bots); }
-export function hashDuelLog(log) { const { hash, ...body } = log; return sha256Hex(canonicalStringify(body)); }
+export function runDualLegDuel(game, x, y, seed) {
+  return playDuel(game, [x, y], String(seed));
+}
+export function verifyDuelLog(game, log, bots = []) {
+  return auditLog(game, log, bots);
+}
+export function hashDuelLog(log) {
+  const { hash, ...body } = log;
+  return sha256Hex(canonicalStringify(body));
+}
 export function createSeededRng(seed) { return sfc32(...seedWords(String(seed))); }
 
 export const LOG_FORMAT = 'botarena-duel-log/1';

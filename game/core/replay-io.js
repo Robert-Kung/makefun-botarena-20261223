@@ -1,12 +1,5 @@
-// The developer's surface: wrap a bot, export a duel log, import one back.
+// Duel logs in and out: export one as JSON, import one back and audit it.
 import { LOG_FORMAT, canonicalStringify, verifyDuelLog } from './engine.js';
-
-/** Checks a bot definition: `create()` returns a fresh `{ decide(observation) }` for each leg. */
-export function createBotInterface({ id, name, version = '1', create, ...about }) {
-  if (!id || !name || typeof create !== 'function') throw new TypeError('a bot needs id, name and create()');
-  if (typeof create().decide !== 'function') throw new TypeError(`${name}: create() must return { decide(observation) }`);
-  return Object.freeze({ ...about, id, name, version, create });
-}
 
 export function exportDuelLogJson(log) {
   return `${JSON.stringify(log, null, 1)}\n`;
@@ -39,3 +32,6 @@ function shapeProblem(log, game) {
     && Array.isArray(leg.steps) && leg.steps.length === game.rounds && leg.steps.every(isStep);
   return pair(log.legs, isLeg) ? '' : `legs must be two legs of ${game.rounds} steps`;
 }
+
+// A bot author needs one import for both halves of the developer's surface.
+export { createBotInterface } from './bot-interface.js';

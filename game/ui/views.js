@@ -6,6 +6,10 @@ import {
 } from './parts.js';
 
 const options = (bots, chosen) => bots.map((b) => `<option value="${botKey(b)}"${botKey(b) === botKey(chosen) ? ' selected' : ''}>${esc(botLabel(b))}</option>`).join('');
+const isTie = (step) => step.reasons.includes('TIE_SEAT');
+/** What happened on an order; a tie leads with the rule that settled it. */
+const ruling = (order, step, names) => `${isTie(step) ? `<strong class="tie">Both bid ${step.actions[step.winner]} → Seat A wins</strong>` : ''}${esc(explainOrderOutcome(order, step, names))}`;
+const VALID_BIDS = `Valid: above cost (${RULES.unitCost} × size), up to ceiling, within capacity`;
 const SEED_FIELD = 'maxlength="12" pattern="[A-Za-z0-9_\\-]{1,12}" title="1 to 12 letters, digits, _ or -" autocomplete="off" spellcheck="false" required';
 
 // ---- live duel ----
@@ -27,7 +31,7 @@ export function arenaStage(state) {
   const card = (c) => botCard(state, at, c, names[c]);
   return `<div class="floor">${card(0)}${waybill(state, at, names)}${card(1)}</div>
     <section class="deck panel">${transport(state)}${renderTimeline(log, cursor, decisiveStep(log), revealed)}
-      <p class="strip"><b>Lowest valid bid wins</b><span>Valid: above cost, up to ceiling, within capacity</span><b>Tie-break: ${RULES.tieBreak}</b><span>${seatNote(log)}</span></p>
+      <p class="strip"><b>Lowest valid bid wins</b><span>${VALID_BIDS}</span><b>Tie-break: ${RULES.tieBreak}</b><span>${seatNote(log)}</span></p>
     </section>`;
 }
 
@@ -68,7 +72,7 @@ function waybill(state, at, names) {
       <div><dt>Valid bids</dt><dd>${isUnservable(order) ? 'none' : cost + 1 === order.ceiling ? order.ceiling : `${cost + 1}–${order.ceiling}`}</dd></div>
     </dl>
     <div class="bids">${[0, 1].map((c) => bidSlip(log, step, seating.indexOf(c), c, revealed, names[c])).join('')}</div>
-    <p class="verdict" id="verdict" aria-live="polite">${revealed ? esc(explainOrderOutcome(order, step, seating.map((c) => names[c]))) : 'Both bids are sealed. Neither bot sees the other.'}</p>
+    <div class="verdict" id="verdict" aria-live="polite">${revealed ? ruling(order, step, seating.map((c) => names[c])) : 'Both bids are sealed. Neither bot sees the other.'}</div>
     <p class="turn">${revealed ? turnOfEvents(log, cursor, names) : ''}</p>
   </section>`;
 }
@@ -80,7 +84,7 @@ function bidSlip(log, step, seat, c, revealed, name) {
   if (!revealed) return `<div class="slip sealed ${tone}">${who}<strong>Sealed</strong><span class="pill">Bid hidden</span></div>`;
   const bid = step.actions[seat];
   const shown = bid === null ? 'Pass' : typeof bid === 'number' ? bid : '?';
-  return `<div class="slip ${tone} ${reason === 'WON' ? 'winner' : ''}">${who}<strong>${shown}</strong><span class="pill">${reason === 'WON' ? '✓ Winner' : REASON_LABELS[reason]}</span></div>`;
+  return `<div class="slip ${tone} ${reason === 'WON' ? 'winner' : ''}">${who}<strong>${shown}</strong><span class="pill">${reason === 'WON' ? `✓ Winner${isTie(step) ? ' · Seat A' : ''}` : REASON_LABELS[reason]}</span></div>`;
 }
 
 /** What the step did to the duel as a whole: the result at the end, a change of lead, or the lead as it stands. */
@@ -146,10 +150,10 @@ export function replayStage(state) {
       <h3>Leg ${at.leg + 1}, order ${at.index + 1}</h3>
       <p class="mini-terms">Size ${at.order.size} · cost ${orderCost(at.order)} · ceiling ${at.order.ceiling}</p>
       <table><thead><tr><th>Bot</th><th>Bid</th><th>Units left</th><th>So far</th></tr></thead><tbody>${row(0)}${row(1)}</tbody></table>
-      <p class="verdict">${esc(explainOrderOutcome(at.order, at.step, at.seating.map((c) => names[c])))}</p>
+      <div class="verdict">${ruling(at.order, at.step, at.seating.map((c) => names[c]))}</div>
     </section>
   </div>
-  <section class="deck panel">${transport(state, seatNote(log))}${renderTimeline(log, cursor, decisiveStep(log))}</section>
+  <section class="deck panel">${transport(state, `${VALID_BIDS} · <b>Tie-break: ${RULES.tieBreak}</b><br>${seatNote(log)}`)}${renderTimeline(log, cursor, decisiveStep(log))}</section>
   <section class="dock"><b>Developer</b><code>decide({ size, ceiling, remainingCapacity })</code><button id="dock-export" data-act="export">Export JSON</button><button id="dock-import" data-act="pick-file">Import JSON</button></section>
   <details class="panel all-orders"><summary>All 60 orders as a table</summary>${orderTable(log, names)}</details>`;
 }
@@ -190,9 +194,9 @@ export function leaderboardView({ league, leagueSetup }) {
 
 // ---- version comparison ----
 
-const FEW_FLIPS = 5;
+const FEW_FLIPS = 3;
 const holderText = { self: 'won', opponent: 'lost', nobody: 'no sale' };
-const actionText = (side) => `${side.action === null ? 'pass' : esc(side.action)}<small>${holderText[side.holder]}</small>`;
+const bidText = (side) => (side.action === null ? 'pass' : esc(side.action));
 
 export function compareView({ comparison: c, compareSetup, compareFocus, bots, showAllFlips }) {
   const [was, now] = [botLabel(c.before), botLabel(c.after)].map(esc);
@@ -210,7 +214,9 @@ export function compareView({ comparison: c, compareSetup, compareFocus, bots, s
   const line = (opponent) => `<tr><th scope="row">${badge(opponent)}${esc(botLabel(opponent))}</th>${seeds.map((s) => cell(opponent, s)).join('')}<td class="sum">${signed(c.duels.filter((d) => d.opponent === opponent).reduce((t, d) => t + d.delta, 0))}</td></tr>`;
   const place = (f) => `${esc(botLabel(f.opponent))}, seed ${f.seed}, leg ${f.leg + 1}, order ${f.index + 1}`;
   const jump = (f) => `data-act="open-duel" data-x="${botKey(c.after)}" data-y="${botKey(f.opponent)}" data-seed="${f.seed}" data-step="${f.leg * RULES.orders + f.index}"`;
-  const flip = (f) => `<tr><td><button class="link" ${jump(f)}>${place(f)}</button></td><td>${actionText(f.before)}</td><td>${actionText(f.after)}</td><td class="delta">${signed(f.delta)}</td></tr>`;
+  const flip = (f) => `<li><button ${jump(f)} title="Open in Replay">
+    <span class="where">${badge(f.opponent)}vs ${esc(botLabel(f.opponent))} · seed ${f.seed} · leg ${f.leg + 1}<i>${holderText[f.before.holder]} → ${holderText[f.after.holder]}</i></span>
+    <span class="change"><small>#${f.index + 1}</small> ${bidText(f.before)} → ${bidText(f.after)}</span><b class="${f.delta < 0 ? 'down' : 'up'}">${signed(f.delta)}</b></button></li>`;
   const first = (compareFocus ? c.duels.find(inFocus) : c).firstDivergence;
   const shown = showAllFlips ? flips : flips.slice(0, FEW_FLIPS);
   return `<div class="title-row"><div><h1>${title}</h1><p class="hint">Same ${plural(opponents.length, 'opponent')}, same ${plural(seeds.length, 'seed')}. W-D-L ${c.records[0].join('-')} before, <b>${c.records[1].join('-')}</b> after.</p></div>
@@ -222,7 +228,8 @@ export function compareView({ comparison: c, compareSetup, compareFocus, bots, s
       <section class="panel"><h2>Points gained per duel</h2><p class="hint">Click a cell to filter orders</p><table class="heat"><thead><tr><th>Seed</th>${seeds.map((s) => `<th>${s}</th>`).join('')}<th>Sum</th></tr></thead><tbody>${opponents.map(line).join('')}</tbody></table>
         <p class="first"><b>First divergence</b>${first ? `<button class="link" ${jump(first)}>${place(first)}</button>${was} ${bidWord(first.before)}, ${now} ${bidWord(first.after)}.` : 'None. Both versions bid the same throughout.'}</p></section>
       <section class="panel"><h2>Orders that changed winner${compareFocus ? ' <button class="link" data-act="clear-focus">show all duels</button>' : ''}</h2>
-        <table class="flips" id="flips"><thead><tr><th>Order</th><th>${was}</th><th>${now}</th><th>Pts</th></tr></thead><tbody>${shown.map(flip).join('') || '<tr><td colspan="4">None in this duel.</td></tr>'}</tbody></table>
+        <p class="hint">Order #, bid by ${was} → bid by ${now}, points gained</p>
+        <ol class="flips" id="flips">${shown.map(flip).join('') || '<li>None in this duel.</li>'}</ol>
         ${flips.length > FEW_FLIPS ? `<button id="more-flips" data-act="more-flips">${showAllFlips ? `Show the largest ${FEW_FLIPS}` : `Show all ${flips.length}`}</button>` : ''}</section>
     </div>`;
 }
@@ -231,7 +238,7 @@ const bidWord = (side) => (side.action === null ? 'passed' : `bid ${esc(side.act
 
 // ---- developer ----
 
-export const EXAMPLE_BOT = `import { createBotInterface } from '../../core/replay-io.js';
+export const EXAMPLE_BOT = `import { createBotInterface } from '../../core/bot-interface.js';
 
 export const HalfRoom = createBotInterface({
   id: 'half-room',

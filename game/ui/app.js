@@ -1,26 +1,25 @@
 // App state, routing and events. Every number on screen comes from a duel the engine has just run or audited.
-import { runDualLegDuel, verifyDuelLog } from '../core/engine.js';
 import { exportDuelLogJson, importDuelLogJson } from '../core/replay-io.js';
+import { runDualLegDuel, verifyDuelLog } from '../core/engine.js';
 import { runRoundRobinLeaderboard } from '../core/tournament.js';
 import { compareBotVersions } from '../core/version-diff.js';
-import { ALL_BOTS, LEAGUE_BOTS, Marge, TaktikV1, TaktikV2 } from '../games/delivery/bots.js';
+import { ALL_BOTS, LEAGUE_BOTS, TaktikV1, TaktikV2, ZufallFix } from '../games/delivery/bots.js';
 import { DELIVERY_GAME, DELIVERY_RULES } from '../games/delivery/rules.js';
 import { botKey, chartStep, decisiveStep, duelNames, leadCurve, signed } from './parts.js';
 import { EXAMPLE_BOT, arenaControls, arenaStage, compareView, developerView, leaderboardView, replayControls, replayStage } from './views.js';
 
-const VIEWS = ['arena', 'replay', 'leaderboard', 'compare', 'developer'];
-const LAST_STEP = DELIVERY_RULES.orders * 2 - 1;
-const SEED = /^[\w-]{1,12}$/;
-const $ = (id) => document.getElementById(id);
-const botFor = (key, fallback) => ALL_BOTS.find((b) => botKey(b) === key) ?? fallback;
-
 const state = {
-  view: 'arena', bots: ALL_BOTS, x: TaktikV2, y: Marge, log: null, audit: null, imported: false,
+  view: 'arena', bots: ALL_BOTS, x: TaktikV2, y: ZufallFix, log: null, audit: null, imported: false,
   cursor: 0, revealed: false, playing: false, speed: 1,
   leagueSetup: { first: 101, count: 12 }, league: null,
   compareSetup: { first: 101, count: 6 }, before: TaktikV1, after: TaktikV2, comparison: null, compareFocus: null, showAllFlips: false,
   draft: '', draftReport: null,
 };
+const VIEWS = ['arena', 'replay', 'leaderboard', 'compare', 'developer'];
+const LAST_STEP = DELIVERY_RULES.orders * 2 - 1;
+const SEED = /^[\w-]{1,12}$/;
+const $ = (id) => document.getElementById(id);
+const botFor = (key, fallback) => ALL_BOTS.find((b) => botKey(b) === key) ?? fallback;
 let timer = 0;
 
 // ---- state changes ----
@@ -282,7 +281,7 @@ $('file').addEventListener('change', async ({ target }) => {
   if (file) importLog(await file.text());
 });
 
-// ---- opening from the address: ?view=replay&seed=7471&x=taktik@2&y=marge@1&step=57 (shot= is the same as view=) ----
+// ---- opening from the address: ?view=replay&seed=1117&x=taktik@2&y=zufall@1&step=56 (shot= is the same as view=) ----
 
 const query = new URLSearchParams(location.search);
 const view = query.get('view') ?? query.get('shot');
@@ -292,7 +291,7 @@ if (VIEWS.includes(view)) state.view = view;
 openDuel({
   x: botFor(query.get('x'), state.x),
   y: botFor(query.get('y'), state.y),
-  seed: SEED.test(seed) ? seed : '7471',
+  seed: SEED.test(seed) ? seed : '1117',
   step: Number.isInteger(step) && step >= 1 && step <= LAST_STEP + 1 ? step - 1 : null,
 });
 // Without a step to stop at, the live duel starts at its first sealed order.

@@ -30,12 +30,12 @@ Any static HTTP server pointed at `game/` works too. Opening `index.html` by dou
 | Compare | Two bot versions, same opponents and seeds: first divergence, orders that changed winner, and a ledger that adds up to the total |
 | Developer | Bot interface, example bot, log export, import and check |
 
-The address holds the duel, so it can be shared: `?view=replay&seed=7471&x=taktik@2&y=marge@1&step=57`. Arrow keys step through a duel.
+The address holds the duel, so it can be shared: `?view=replay&seed=1117&x=taktik@2&y=zufall@1&step=56`. Arrow keys step through a duel.
 
 ## Writing a bot
 
 ```js
-import { createBotInterface } from '../../core/replay-io.js';
+import { createBotInterface } from '../../core/bot-interface.js';
 
 export const HalfRoom = createBotInterface({
   id: 'half-room',
@@ -60,7 +60,7 @@ A log holds the seed, both bots, all 30 orders, and for each leg every bid, reas
 ## Layout
 
 ```
-game/core/             engine, log import and export, leaderboard, version comparison; knows no game
+game/core/             engine, bot interface, log import and export, leaderboard, version comparison; knows no game
 game/games/delivery/   the delivery rules and the reference bots
 game/ui/               state and events (app.js), screens (views.js), shared pieces (parts.js)
 main.ts                checks the featured duel, then writes the make.fun dossier

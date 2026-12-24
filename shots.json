@@ -1,6 +1,6 @@
 [
-  { "name": "1-arena.png", "query": "?shot=arena&seed=7471&x=taktik@2&y=marge@1&step=57" },
-  { "name": "2-replay.png", "query": "?shot=replay&seed=7471&x=taktik@2&y=marge@1&step=57" },
+  { "name": "1-arena.png", "query": "?shot=arena&seed=1117&x=taktik@2&y=zufall@1&step=56" },
+  { "name": "2-replay.png", "query": "?shot=replay&seed=1117&x=taktik@2&y=zufall@1&step=56" },
   { "name": "3-leaderboard.png", "query": "?shot=leaderboard" },
   { "name": "4-compare.png", "query": "?shot=compare" }
 ]

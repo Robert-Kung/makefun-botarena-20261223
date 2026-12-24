@@ -84,7 +84,7 @@ function timeline(log, cursor, decisive, revealed) {
   return `<div class="timeline">${cells.join('')}</div>`;
 }
 
-const CHART = { width: 800, height: 294, left: 46, right: 12, top: 14, bottom: 26 };
+const CHART = { width: 800, height: 284, left: 46, right: 12, top: 14, bottom: 26 };
 
 function leadChart(log, cursor, decisive) {
   const { width, height, left, right, top, bottom } = CHART;
@@ -104,13 +104,23 @@ function leadChart(log, cursor, decisive) {
   const half = x(last / 2);
   const at = cursor + 1;
   const flagLeft = decisive !== null && x(decisive + 1) > width / 2;
-  const sideRight = decisive !== null && !flagLeft && x(decisive + 1) < 260;
-  const sideX = sideRight ? width - right - 10 : left + 10;
-  const sideAnchor = sideRight ? 'end' : 'start';
   // The label goes to the half of the chart the line has mostly stayed out of.
   const around = decisive === null ? 0 : curve.slice(Math.max(0, decisive - 14), decisive + 1).reduce((t, v) => t + v, 0);
   const flag = decisive === null ? '' : `<g class="flag"><line x1="${x(decisive + 1)}" x2="${x(decisive + 1)}" y1="${top}" y2="${height - bottom}"/>
-    <text x="${x(decisive + 1) + (flagLeft ? -12 : 12)}" y="${around > 0 ? height - bottom - 14 : top + 26}" text-anchor="${flagLeft ? 'end' : 'start'}">Deciding order ${(decisive % (last / 2)) + 1}</text></g>`;
+    <text x="${x(decisive + 1) + (flagLeft ? -12 : 12)}" y="${around > 0 ? height - bottom - 14 : top + 26}" text-anchor="${flagLeft ? 'end' : 'start'}">Deciding order ${(decisive % (last / 2)) + 1}${stepAt(log, decisive).step.reasons.includes('TIE_SEAT') ? ': a tie' : ''}</text></g>`;
+  const flagX = decisive === null ? -1 : x(decisive + 1);
+  const flagSpan = flagLeft ? [flagX - 230, flagX + 8] : [flagX - 8, flagX + 230];
+  // "X ahead" goes to the first corner that neither the line nor the deciding flag runs through.
+  const slots = [[left + 10, 'start'], [half - 10, 'end'], [half + 10, 'start'], [width - right - 10, 'end']];
+  const side = (up, label) => {
+    const clear = ([at, anchor]) => {
+      const [from, to] = anchor === 'start' ? [at, at + 150] : [at - 150, at];
+      const inFlag = decisive !== null && from < flagSpan[1] && to > flagSpan[0];
+      return !inFlag && curve.every((v, i) => x(i + 1) < from || x(i - 1) > to || (up ? y(v) > top + 34 : y(v) < height - bottom - 34));
+    };
+    const [at, anchor] = slots.find(clear) ?? slots[0];
+    return `<text class="side" x="${at}" y="${up ? top + 22 : height - bottom - 10}" text-anchor="${anchor}">${label}</text>`;
+  };
   return `<svg class="chart" id="lead-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="Running lead of ${names[0]} over ${names[1]}, ending at ${signed(curve[last])}">
     <clipPath id="ahead"><rect x="0" y="0" width="${width}" height="${y(0)}"/></clipPath>
     <clipPath id="behind"><rect x="0" y="${y(0)}" width="${width}" height="${height}"/></clipPath>
@@ -120,8 +130,8 @@ function leadChart(log, cursor, decisive) {
     <line class="half" x1="${half}" x2="${half}" y1="${top}" y2="${height - bottom}"/>
     <text class="leg" x="${(left + half) / 2}" y="${height - 5}" text-anchor="middle">Leg 1</text>
     <text class="leg" x="${(half + width - right) / 2}" y="${height - 5}" text-anchor="middle">Leg 2, seats swapped</text>
-    <text class="side" x="${sideX}" y="${top + 22}" text-anchor="${sideAnchor}">▲ ${names[0]} ahead</text>
-    <text class="side" x="${sideX}" y="${height - bottom - 10}" text-anchor="${sideAnchor}">▼ ${names[1]} ahead</text>
+    ${side(true, `▲ ${names[0]} ahead`)}
+    ${side(false, `▼ ${names[1]} ahead`)}
     ${flag}
     <path class="line" d="${line}"/>
     <line class="cursor" x1="${x(at)}" x2="${x(at)}" y1="${top}" y2="${height - bottom}"/>

@@ -21,6 +21,9 @@ import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTE
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
+/** The duel on the cover and in the replay: Taktik v2 against Zufall-fix, turned on order 26 of leg 2 by a tie. */
+const FEATURED = { seed: '1117', hash: '571fe9520c386045096cad952d89c1d8507421e43167964cdc060b792394e56a' };
+
 checkFeaturedDuel();
 
 mkdirSync(out, { recursive: true });
@@ -54,13 +57,13 @@ try {
 
 /**
  * Replays the duel on the cover (the seed and bots in shots.json) twice, sends it through JSON export and import, and
- * throws unless both runs share one hash and the import passes every audit check.
+ * throws unless both runs give the featured hash and the import passes every audit check.
  */
 function checkFeaturedDuel(): void {
   const shots: { name: string; query: string }[] = JSON.parse(readFileSync(join(here, 'shots.json'), 'utf8'));
   const [cover, replay] = shots.map((shot) => new URLSearchParams(shot.query));
   const seed = cover.get('seed');
-  if (seed === null || seed !== replay.get('seed')) throw new Error('shots.json: the cover and the replay must show one seed');
+  if (seed !== FEATURED.seed || seed !== replay.get('seed')) throw new Error(`shots.json: the cover and the replay must both show seed ${FEATURED.seed}`);
   const [first, second] = ['x', 'y'].map((side) => {
     const bot = ALL_BOTS.find((b) => `${b.id}@${b.version}` === cover.get(side));
     if (bot === undefined) throw new Error(`shots.json: no bot is called ${cover.get(side)}`);
@@ -69,7 +72,7 @@ function checkFeaturedDuel(): void {
   const log = runDualLegDuel(DELIVERY_GAME, first, second, seed);
   const again = runDualLegDuel(DELIVERY_GAME, first, second, seed);
   const { audit } = importDuelLogJson(exportDuelLogJson(log), DELIVERY_GAME, ALL_BOTS);
-  if (log.hash !== again.hash || !audit.ok) throw new Error(`seed ${seed}: the duel does not replay to one log`);
+  if (log.hash !== FEATURED.hash || log.hash !== again.hash || !audit.ok) throw new Error(`seed ${seed}: the duel does not replay to the featured log`);
   console.log(`seed ${seed}: ${first.name} ${log.totals.join(' : ')} ${second.name}, log hash ${shortHash(log.hash)}, verified`);
 }
 
